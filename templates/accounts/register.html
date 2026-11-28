@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Регистрация — mygram{% endblock %}
+{% block content %}
+<section class="auth-card"><h1>Создай аккаунт</h1><p class="muted">Твоя лента начинается здесь</p>
+  <form method="post">{% csrf_token %}{{ form.as_p }}<button class="primary">Зарегистрироваться</button></form>
+  <p>Уже есть аккаунт? <a href="{% url 'login' %}">Войти</a></p>
+</section>{% endblock %}

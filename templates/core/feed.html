@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Лента — mygram{% endblock %}
+{% block content %}
+<div class="layout">
+  <section class="feed-column">
+    <div class="section-heading"><div><p class="eyebrow">ТВОЁ СООБЩЕСТВО</p><h1>Лента</h1></div><a class="primary link-button" href="{% url 'create_post' %}">＋ Создать пост</a></div>
+    <div class="stories-strip">
+      <a class="story-bubble add-story" href="{% url 'story_create' %}"><span class="story-ring"><i>＋</i></span><small>Ваша история</small></a>
+      {% for group in story_groups %}
+      <button type="button" class="story-bubble story-open" data-story-user="{{ group.author.username }}" data-story-ids="{% for story in group.stories %}{{ story.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+        <span class="story-ring">{% if group.author.profile.avatar %}<img src="{{ group.author.profile.avatar.url }}" alt="">{% else %}<i>{{ group.author.username|first|upper }}</i>{% endif %}</span>
+        <small>{{ group.author.username }}</small>
+      </button>
+      {% endfor %}
+    </div>
+    {% for post in page %}
+    <article class="post-card" data-post-id="{{ post.id }}">
+      <div class="post-head"><a class="avatar" href="{% url 'profile' post.author.username %}" aria-label="Профиль {{ post.author.username }}">{% if post.author.profile.avatar %}<img src="{{ post.author.profile.avatar.url }}" alt="Аватар {{ post.author.username }}">{% else %}{{ post.author.username|first|upper }}{% endif %}</a><div><a class="username" href="{% url 'profile' post.author.username %}">{{ post.author.username }}</a><div class="muted tiny">{{ post.created_at|date:"d.m.Y H:i" }}</div></div></div>
+      {% for item in post.media.all %}{% if item.media_type == "video" %}<video class="post-media" controls preload="metadata"><source src="{{ item.file.url }}"></video>{% else %}<img class="post-media" src="{{ item.file.url }}" alt="Публикация">{% endif %}{% endfor %}
+      <div class="post-actions"><form class="like-form" method="post" action="{% url 'toggle_like' post.id %}">{% csrf_token %}<button class="icon-button like-button {% if post.liked_by_me %}is-liked{% endif %}" aria-label="Нравится" aria-pressed="{{ post.liked_by_me|yesno:'true,false' }}">♥</button></form><a class="icon-button" href="{% url 'post_detail' post.id %}">◯</a></div>
+      <div class="post-body"><strong class="like-count">{{ post.likes.count }} отметок «Нравится»</strong>{% if post.caption %}<p><b>{{ post.author.username }}</b> {{ post.caption }}</p>{% endif %}
+        <div class="comments-list">{% for comment in post.comments.all|slice:":3" %}<p class="comment"><b>{{ comment.user.username }}</b> {{ comment.text }}</p>{% endfor %}</div>
+        <a class="muted" href="{% url 'post_detail' post.id %}">Открыть все комментарии</a>
+      </div>
+      <form class="comment-form ajax-comment-form" method="post" action="{% url 'add_comment' post.id %}">{% csrf_token %}<input name="text" placeholder="Добавить комментарий…" maxlength="1000" required><button>Опубликовать</button></form>
+    </article>
+    {% empty %}<div class="empty-state"><h2>Здесь пока тихо</h2><p>Создай первую публикацию или найди пользователей.</p><a class="primary link-button" href="{% url 'create_post' %}">Создать публикацию</a></div>{% endfor %}
+    <div class="pagination">{% if page.has_previous %}<a href="?page={{ page.previous_page_number }}">← Назад</a>{% endif %}<span>Страница {{ page.number }} из {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?page={{ page.next_page_number }}">Дальше →</a>{% endif %}</div>
+  </section>
+  <aside class="side-panel"><h3>Кого почитать</h3>{% for person in suggested_users %}<div class="suggestion"><a href="{% url 'profile' person.username %}">{{ person.username }}</a><a href="{% url 'profile' person.username %}" class="muted">Профиль</a></div>{% empty %}<p class="muted">Пока нет рекомендаций.</p>{% endfor %}<p class="muted tiny">mygram · делись моментами</p></aside>
+</div>
+{% include "stories/viewer.html" %}
+{{ story_payload|json_script:"stories-data" }}
+{% endblock %}

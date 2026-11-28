@@ -1,0 +1,42 @@
+databases:
+  - name: mygram-db
+    plan: free
+    databaseName: mygram
+    user: mygram
+    region: frankfurt
+
+services:
+  - type: keyvalue
+    name: mygram-kv
+    plan: free
+    region: frankfurt
+    ipAllowList: []
+
+  - type: web
+    name: mygram-web
+    runtime: python
+    plan: free
+    region: frankfurt
+    buildCommand: bash build.sh
+    startCommand: daphne -b 0.0.0.0 -p $PORT config.asgi:application
+    healthCheckPath: /accounts/login/
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: mygram-db
+          property: connectionString
+      - key: REDIS_URL
+        fromService:
+          type: keyvalue
+          name: mygram-kv
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true
+      - key: DEBUG
+        value: "False"
+      - key: CHANNEL_LAYER
+        value: redis
+      - key: ALLOWED_HOSTS
+        value: .onrender.com
+      - key: CSRF_TRUSTED_ORIGINS
+        value: https://*.onrender.com

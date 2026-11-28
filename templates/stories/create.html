@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block title %}Добавить историю{% endblock %}
+{% block content %}<section class="form-card"><h1>Добавить историю</h1><p class="muted">История будет доступна в течение 24 часов.</p><form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button class="primary">Опубликовать</button></form></section>{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% block title %}Истории — mygram{% endblock %}
+{% block content %}
+<div class="section-heading"><div><p class="eyebrow">МОМЕНТЫ, КОТОРЫЕ ИСЧЕЗАЮТ</p><h1>Истории</h1></div><a class="primary link-button" href="{% url 'story_create' %}">＋ Добавить историю</a></div>
+<div class="stories-page-grid">
+  <a class="story-profile-card create-story-card" href="{% url 'story_create' %}"><span class="story-ring"><i>＋</i></span><b>Ваша история</b><small>Поделиться моментом</small></a>
+  {% for group in story_groups %}
+  <div class="story-profile-card">
+  <button type="button" class="story-open story-open-card" data-story-user="{{ group.author.username }}" data-story-ids="{% for story in group.stories %}{{ story.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
+    <span class="story-ring">{% if group.author.profile.avatar %}<img src="{{ group.author.profile.avatar.url }}" alt="">{% else %}<i>{{ group.author.username|first|upper }}</i>{% endif %}</span>
+    <b>{{ group.author.username }}</b><small>{{ group.stories|length }} истор(ий)</small>
+  </button>
+  {% if group.author == user %}<div class="story-delete-list">{% for story in group.stories %}<form method="post" action="{% url 'story_delete' story.id %}" onsubmit="return confirm('Удалить эту историю?')">{% csrf_token %}<span>{{ story.created_at|date:"H:i" }}</span><button class="danger" type="submit">Удалить</button></form>{% endfor %}</div>{% endif %}
+  </div>
+  {% empty %}<p class="muted">Пока нет активных историй.</p>{% endfor %}
+</div>
+{% include "stories/viewer.html" %}
+{{ story_payload|json_script:"stories-data" }}
+{% endblock %}

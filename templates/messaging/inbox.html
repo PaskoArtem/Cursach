@@ -1,0 +1,6 @@
+{% extends "base.html" %}{% block title %}Сообщения — mygram{% endblock %}
+{% block main_class %}messenger-page{% endblock %}
+{% block content %}<section class="messenger-layout">
+  {% include "messaging/_conversation_list.html" %}
+  <div class="messenger-welcome"><div class="messenger-welcome-icon">✉</div><h2>Ваши сообщения</h2><p>Выберите чат слева или начните переписку со страницы пользователя.</p></div>
+</section>{% endblock %}

@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block title %}Новая публикация{% endblock %}
+{% block content %}<section class="form-card"><h1>Новая публикация</h1><p class="muted">Добавь текст и до пяти фотографий или видео.</p><form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<label class="field-label">Фото и видео</label><input type="file" name="media" multiple accept="image/*,video/mp4,video/webm,video/quicktime"><button class="primary">Опубликовать</button></form></section>{% endblock %}

@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% block title %}{{ peer.profile.display_name|default:peer.username }} — сообщения{% endblock %}
+{% block body_class %}body-chat{% endblock %}
+{% block main_class %}messenger-page messenger-chat-page{% endblock %}
+{% block content %}<section class="messenger-layout">
+  {% include "messaging/_conversation_list.html" %}
+  <section class="messenger-chat">
+    <header class="messenger-chat-head">
+      <a class="messenger-back" href="{% url 'inbox' %}" aria-label="Назад к чатам">‹</a>
+      {% if peer.profile.avatar %}<img class="messenger-avatar" src="{{ peer.profile.avatar.url }}" alt="">{% else %}<span class="messenger-avatar avatar-placeholder">{{ peer.username|first|upper }}</span>{% endif %}
+      <div><b>{{ peer.profile.display_name|default:peer.username }}</b><small>@{{ peer.username }}</small></div>
+    </header>
+    <div id="chat-log" class="chat-log" data-conversation="{{ conversation.id }}">
+      {% for msg in chat_messages %}<div class="chat-message {% if msg.sender == user %}mine{% endif %}" data-message-id="{{ msg.id }}"><p>{{ msg.text }}</p><small>{{ msg.created_at|date:"H:i" }}</small>{% if msg.sender == user %}<div class="message-tools"><button type="button" class="message-menu-trigger" aria-label="Действия с сообщением">···</button><div class="message-menu"><button type="button" data-message-action="edit">Редактировать</button><button type="button" data-message-action="delete">Удалить</button></div></div>{% endif %}</div>{% empty %}<div class="chat-start-hint">Напишите первое сообщение 👋</div>{% endfor %}
+    </div>
+    <form id="chat-form" class="chat-form"><input id="chat-input" maxlength="4000" placeholder="Сообщение…" autocomplete="off"><button class="primary" aria-label="Отправить">➤</button></form>
+    <p id="chat-status" class="chat-status" aria-live="polite"></p>
+  </section>
+</section>{% endblock %}
+{% block scripts %}<script>
+  (function(){
+    const log=document.getElementById("chat-log"); if(!log)return;
+    const scheme=location.protocol==="https:"?"wss":"ws";
+    const socket=new WebSocket(`${scheme}://${location.host}/ws/chat/${log.dataset.conversation}/`);
+    const form=document.getElementById("chat-form"), input=document.getElementById("chat-input"), status=document.getElementById("chat-status");
+    socket.onopen=()=>{status.textContent="";input.focus();};
+    socket.onclose=()=>status.textContent="Связь потеряна. Обновите страницу, чтобы подключиться снова.";
+    socket.onerror=()=>status.textContent="Не удалось подключиться к чату.";
+    const makeMessage=(m)=>{const el=document.createElement("div"), p=document.createElement("p"), time=document.createElement("small");el.className="chat-message"+(m.sender===document.body.dataset.username?" mine":"");el.dataset.messageId=m.id;p.textContent=m.text;time.textContent=new Date(m.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});el.append(p,time);if(el.classList.contains("mine")){const tools=document.createElement("div");tools.className="message-tools";tools.innerHTML='<button type="button" class="message-menu-trigger" aria-label="Действия с сообщением">···</button><div class="message-menu"><button type="button" data-message-action="edit">Редактировать</button><button type="button" data-message-action="delete">Удалить</button></div>';el.append(tools);}return el;};
+    socket.onmessage=(event)=>{const m=JSON.parse(event.data);if(m.action==="error"){status.textContent=m.text;return;}if(m.action==="edit"){const el=log.querySelector(`[data-message-id="${m.id}"]`);if(el){el.querySelector("p").textContent=m.text;let tag=el.querySelector(".edited-tag");if(!tag){tag=document.createElement("i");tag.className="edited-tag";tag.textContent="изменено";el.append(tag);}}return;}if(m.action==="delete"){log.querySelector(`[data-message-id="${m.id}"]`)?.remove();return;}const hint=log.querySelector(".chat-start-hint");if(hint)hint.remove();log.append(makeMessage(m));log.scrollTop=log.scrollHeight;};
+    form.addEventListener("submit",e=>{e.preventDefault();const text=input.value.trim();if(text&&socket.readyState===WebSocket.OPEN){socket.send(JSON.stringify({text}));input.value="";}});
+    log.addEventListener("click",e=>{const trigger=e.target.closest(".message-menu-trigger");if(trigger){const menu=trigger.nextElementSibling;document.querySelectorAll(".message-menu.open").forEach(el=>{if(el!==menu)el.classList.remove("open");});menu.classList.toggle("open");return;}const actionButton=e.target.closest("[data-message-action]");if(!actionButton)return;const message=actionButton.closest(".chat-message"), action=actionButton.dataset.messageAction;message.querySelector(".message-menu").classList.remove("open");if(action==="delete"){if(confirm("Удалить это сообщение у всех участников чата?"))socket.send(JSON.stringify({action,id:message.dataset.messageId}));return;}const paragraph=message.querySelector("p"), edited=prompt("Изменить сообщение:",paragraph.textContent);if(edited!==null&&edited.trim()&&edited.trim()!==paragraph.textContent)socket.send(JSON.stringify({action,id:message.dataset.messageId,text:edited.trim()}));});
+    document.addEventListener("click",e=>{if(!e.target.closest(".message-tools"))document.querySelectorAll(".message-menu.open").forEach(el=>el.classList.remove("open"));});
+    log.scrollTop=log.scrollHeight;
+  })();
+</script>{% endblock %}

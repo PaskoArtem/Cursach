@@ -1,0 +1,2 @@
+{% extends "base.html" %}{% block title %}Редактировать профиль{% endblock %}
+{% block content %}<section class="form-card"><h1>Редактировать профиль</h1><form method="post" enctype="multipart/form-data">{% csrf_token %}{{ form.as_p }}<button class="primary">Сохранить</button></form></section>{% endblock %}

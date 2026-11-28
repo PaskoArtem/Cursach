@@ -1,0 +1,12 @@
+<aside class="messenger-sidebar">
+  <div class="messenger-sidebar-head"><h1>Чаты</h1><span>mygram</span></div>
+  <div class="messenger-people">
+    {% for row in conversation_rows %}
+    <a class="messenger-person {% if conversation and row.conversation.id == conversation.id %}active{% endif %}" href="{% url 'conversation' row.conversation.id %}">
+      {% if row.person.profile.avatar %}<img class="messenger-avatar" src="{{ row.person.profile.avatar.url }}" alt="">{% else %}<span class="messenger-avatar avatar-placeholder">{{ row.person.username|first|upper }}</span>{% endif %}
+      <span class="messenger-person-copy"><b>{{ row.person.profile.display_name|default:row.person.username }}</b><small>{% if row.last_message %}{{ row.last_message.text|truncatechars:35 }}{% else %}@{{ row.person.username }}{% endif %}</small></span>
+      {% if row.last_message %}<time>{{ row.last_message.created_at|date:"H:i" }}</time>{% endif %}
+    </a>
+    {% empty %}<p class="muted messenger-empty">Пока нет переписок. Открой профиль человека и нажми «Написать».</p>{% endfor %}
+  </div>
+</aside>

@@ -1,0 +1,30 @@
+{% load static %}
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}mygram{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'css/style.css' %}">
+</head>
+<body class="{% block body_class %}{% endblock %}" data-user-id="{{ user.id|default:'guest' }}" data-username="{{ user.username|default:'' }}">
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="{% url 'feed' %}">mygram<span>.</span></a>
+      {% if user.is_authenticated %}
+      {% if request.resolver_match.url_name != 'conversation' %}<form class="search-form" action="{% url 'search' %}"><input name="q" placeholder="Поиск людей" aria-label="Поиск людей"><button aria-label="Найти"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></button></form>{% endif %}
+      <nav aria-label="Основная навигация">
+        <a class="nav-link {% if request.resolver_match.url_name == 'feed' %}active{% endif %}" href="{% url 'feed' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-6v-7h-4v7H4a1 1 0 0 1-1-1z"/></svg><span>Лента</span></a>
+        <a class="nav-link {% if request.resolver_match.url_name == 'inbox' or request.resolver_match.url_name == 'conversation' %}active{% endif %}" href="{% url 'inbox' %}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 11.5a8.4 8.4 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.4 8.4 0 0 1-3.8-.9L3 21l1.9-5.7a8.4 8.4 0 0 1-.9-3.8A8.5 8.5 0 0 1 8.7 4a8.4 8.4 0 0 1 3.8-.9h.5a8.5 8.5 0 0 1 8 8z"/></svg><span>Сообщения</span></a>
+        <a class="nav-link notification-bell {% if unread_notifications %}has-unread{% endif %} {% if request.resolver_match.url_name == 'notifications' %}active{% endif %}" href="{% url 'notifications' %}" aria-label="Уведомления" title="Уведомления"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span class="nav-label">Уведомления</span>{% if unread_notifications %}<i>{{ unread_notifications }}</i>{% endif %}</a>
+        <a class="nav-link profile-nav {% if request.resolver_match.url_name == 'profile' %}active{% endif %}" href="{% url 'profile' user.username %}">{% if user.profile.avatar %}<img src="{{ user.profile.avatar.url }}" alt="">{% else %}<b>{{ user.username|first|upper }}</b>{% endif %}<span>Профиль</span></a>
+      </nav>
+      {% endif %}
+    </div>
+  </header>
+  <main class="container {% block main_class %}{% endblock %}">
+    {% for message in messages %}<div class="flash">{{ message }}</div>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{% static 'js/app.js' %}"></script>
+  {% block scripts %}{% endblock %}
+</body></html>

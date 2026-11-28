@@ -90,6 +90,7 @@ STORAGES = {
 }
 if not DEBUG:
     STORAGES["staticfiles"] = {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"}
+    WHITENOISE_USE_FINDERS = True
 # Compatibility for django-cloudinary-storage's collectstatic command.
 STATICFILES_STORAGE = STORAGES["staticfiles"]["BACKEND"]
 if CLOUDINARY_URL:

@@ -90,6 +90,8 @@ STORAGES = {
 }
 if not DEBUG:
     STORAGES["staticfiles"] = {"BACKEND": "whitenoise.storage.CompressedManifestStaticFilesStorage"}
+# Compatibility for django-cloudinary-storage's collectstatic command.
+STATICFILES_STORAGE = STORAGES["staticfiles"]["BACKEND"]
 if CLOUDINARY_URL:
     STORAGES["default"] = {"BACKEND": "config.storage.CloudinaryMediaStorage"}
 MEDIA_URL = "media/"

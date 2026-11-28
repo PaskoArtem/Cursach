@@ -36,6 +36,8 @@ services:
         value: "False"
       - key: CHANNEL_LAYER
         value: redis
+      - key: CLOUDINARY_URL
+        sync: false
       - key: ALLOWED_HOSTS
         value: .onrender.com
       - key: CSRF_TRUSTED_ORIGINS

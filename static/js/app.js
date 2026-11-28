@@ -24,22 +24,6 @@ document.addEventListener("DOMContentLoaded", () => {
     finally { button.disabled = false; }
   }));
 
-  document.querySelectorAll(".ajax-comment-form").forEach(form => form.addEventListener("submit", async event => {
-    event.preventDefault();
-    const input = form.querySelector('input[name="text"]'), submit = form.querySelector("button");
-    if (!input.value.trim() || submit.disabled) return;
-    submit.disabled = true;
-    try {
-      const data = await sendForm(form), row = document.createElement("p");
-      row.className = "comment";
-      const username = document.createElement("b"); username.textContent = data.username;
-      row.append(username, document.createTextNode(" " + data.text));
-      form.closest(".post-card").querySelector(".comments-list").append(row);
-      input.value = "";
-    } catch (error) { alert(error.message); }
-    finally { submit.disabled = false; }
-  }));
-
   const dataNode = document.getElementById("stories-data"), viewer = document.getElementById("story-viewer");
   if (!dataNode || !viewer) return;
   const stories = JSON.parse(dataNode.textContent || "[]");

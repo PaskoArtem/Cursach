@@ -47,6 +47,23 @@ class MessageEditDeleteTests(TransactionTestCase):
             lambda: Message.objects.filter(pk=self.message.pk).exists()
         )()
 
+    async def test_multiple_messages_send_without_reconnecting(self):
+        sender_socket = self.communicator_for(self.sender)
+        recipient_socket = self.communicator_for(self.recipient)
+        self.assertTrue((await sender_socket.connect())[0])
+        self.assertTrue((await recipient_socket.connect())[0])
+
+        try:
+            for text in ("first message", "second message"):
+                await sender_socket.send_json_to({"text": text})
+                sender_event = await sender_socket.receive_json_from()
+                recipient_event = await recipient_socket.receive_json_from()
+                self.assertEqual(sender_event["action"], "send")
+                self.assertEqual(sender_event["text"], text)
+                self.assertEqual(recipient_event, sender_event)
+        finally:
+            await sender_socket.disconnect()
+            await recipient_socket.disconnect()
     async def test_edit_updates_message_and_broadcasts_to_both_participants(self):
         sender_socket = self.communicator_for(self.sender)
         recipient_socket = self.communicator_for(self.recipient)

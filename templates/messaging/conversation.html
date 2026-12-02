@@ -17,19 +17,105 @@
   </section>
 </section>{% endblock %}
 {% block scripts %}<script>
-  (function(){
-    const log=document.getElementById("chat-log"); if(!log)return;
-    const scheme=location.protocol==="https:"?"wss":"ws";
-    const socket=new WebSocket(`${scheme}://${location.host}/ws/chat/${log.dataset.conversation}/`);
-    const form=document.getElementById("chat-form"), input=document.getElementById("chat-input"), status=document.getElementById("chat-status");
-    socket.onopen=()=>{status.textContent="";input.focus();};
-    socket.onclose=()=>status.textContent="Связь потеряна. Обновите страницу, чтобы подключиться снова.";
-    socket.onerror=()=>status.textContent="Не удалось подключиться к чату.";
-    const makeMessage=(m)=>{const el=document.createElement("div"), p=document.createElement("p"), time=document.createElement("small");el.className="chat-message"+(m.sender===document.body.dataset.username?" mine":"");el.dataset.messageId=m.id;p.textContent=m.text;time.textContent=new Date(m.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});el.append(p,time);if(el.classList.contains("mine")){const tools=document.createElement("div");tools.className="message-tools";tools.innerHTML='<button type="button" class="message-menu-trigger" aria-label="Действия с сообщением">···</button><div class="message-menu"><button type="button" data-message-action="edit">Редактировать</button><button type="button" data-message-action="delete">Удалить</button></div>';el.append(tools);}return el;};
-    socket.onmessage=(event)=>{const m=JSON.parse(event.data);if(m.action==="error"){status.textContent=m.text;return;}if(m.action==="edit"){const el=log.querySelector(`[data-message-id="${m.id}"]`);if(el){el.querySelector("p").textContent=m.text;let tag=el.querySelector(".edited-tag");if(!tag){tag=document.createElement("i");tag.className="edited-tag";tag.textContent="изменено";el.append(tag);}}return;}if(m.action==="delete"){log.querySelector(`[data-message-id="${m.id}"]`)?.remove();return;}const hint=log.querySelector(".chat-start-hint");if(hint)hint.remove();log.append(makeMessage(m));log.scrollTop=log.scrollHeight;};
-    form.addEventListener("submit",e=>{e.preventDefault();const text=input.value.trim();if(text&&socket.readyState===WebSocket.OPEN){socket.send(JSON.stringify({text}));input.value="";}});
-    log.addEventListener("click",e=>{const trigger=e.target.closest(".message-menu-trigger");if(trigger){const menu=trigger.nextElementSibling;if(menu.classList.contains("open")){menu.classList.remove("open","open-up");return;}document.querySelectorAll(".message-menu.open").forEach(el=>el.classList.remove("open","open-up"));menu.classList.add("open");const bounds=log.getBoundingClientRect(),triggerBounds=trigger.getBoundingClientRect(),menuBounds=menu.getBoundingClientRect(),spaceBelow=bounds.bottom-triggerBounds.bottom,spaceAbove=triggerBounds.top-bounds.top;if(menuBounds.bottom>bounds.bottom&&spaceAbove>spaceBelow)menu.classList.add("open-up");return;}const actionButton=e.target.closest("[data-message-action]");if(!actionButton)return;const message=actionButton.closest(".chat-message"), action=actionButton.dataset.messageAction;message.querySelector(".message-menu").classList.remove("open","open-up");if(action==="delete"){if(confirm("Удалить это сообщение у всех участников чата?"))socket.send(JSON.stringify({action,id:message.dataset.messageId}));return;}const paragraph=message.querySelector("p"), edited=prompt("Изменить сообщение:",paragraph.textContent);if(edited!==null&&edited.trim()&&edited.trim()!==paragraph.textContent)socket.send(JSON.stringify({action,id:message.dataset.messageId,text:edited.trim()}));});
-    document.addEventListener("click",e=>{if(!e.target.closest(".message-tools"))document.querySelectorAll(".message-menu.open").forEach(el=>el.classList.remove("open","open-up"));});
-    log.scrollTop=log.scrollHeight;
-  })();
+(function(){
+  const log=document.getElementById("chat-log");
+  if(!log)return;
+  const form=document.getElementById("chat-form");
+  const input=document.getElementById("chat-input");
+  const status=document.getElementById("chat-status");
+  const scheme=location.protocol==="https:"?"wss":"ws";
+  const socketUrl=`${scheme}://${location.host}/ws/chat/${log.dataset.conversation}/`;
+  const pending=[];
+  let socket=null,reconnectTimer=null,reconnectDelay=500;
+
+  const makeMessage=m=>{
+    const el=document.createElement("div"),p=document.createElement("p"),time=document.createElement("small");
+    el.className="chat-message"+(m.sender===document.body.dataset.username?" mine":"");
+    el.dataset.messageId=m.id;p.textContent=m.text;
+    time.textContent=new Date(m.created_at).toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"});
+    el.append(p,time);
+    if(el.classList.contains("mine")){
+      const tools=document.createElement("div");
+      tools.className="message-tools";
+      tools.innerHTML='<button type="button" class="message-menu-trigger" aria-label="Действия с сообщением">···</button><div class="message-menu"><button type="button" data-message-action="edit">Редактировать</button><button type="button" data-message-action="delete">Удалить</button></div>';
+      el.append(tools);
+    }
+    return el;
+  };
+
+  function handleMessage(event){
+    let m;
+    try{m=JSON.parse(event.data);}catch(_){status.textContent="Получен неверный ответ чата.";return;}
+    if(m.action==="error"){status.textContent=m.text;return;}
+    if(m.action==="edit"){
+      const el=log.querySelector(`[data-message-id="${m.id}"]`);
+      if(el){el.querySelector("p").textContent=m.text;let tag=el.querySelector(".edited-tag");if(!tag){tag=document.createElement("i");tag.className="edited-tag";tag.textContent="изменено";el.append(tag);}}
+      return;
+    }
+    if(m.action==="delete"){log.querySelector(`[data-message-id="${m.id}"]`)?.remove();return;}
+    const hint=log.querySelector(".chat-start-hint");if(hint)hint.remove();
+    log.append(makeMessage(m));log.scrollTop=log.scrollHeight;
+  }
+
+  function connect(){
+    if(socket&&(socket.readyState===WebSocket.OPEN||socket.readyState===WebSocket.CONNECTING))return;
+    const current=new WebSocket(socketUrl);socket=current;
+    current.onopen=()=>{
+      reconnectDelay=500;status.textContent="";
+      while(pending.length)current.send(pending.shift());
+      input.focus({preventScroll:true});
+    };
+    current.onmessage=handleMessage;
+    current.onerror=()=>{status.textContent="Проблема со связью, переподключаемся…";current.close();};
+    current.onclose=()=>{
+      if(socket!==current)return;
+      socket=null;status.textContent="Связь прервалась, переподключаемся…";
+      if(!reconnectTimer)reconnectTimer=setTimeout(()=>{reconnectTimer=null;connect();},reconnectDelay);
+      reconnectDelay=Math.min(reconnectDelay*2,10000);
+    };
+  }
+
+  function sendPayload(payload){
+    const data=JSON.stringify(payload);
+    if(socket&&socket.readyState===WebSocket.OPEN){socket.send(data);return true;}
+    pending.push(data);
+    status.textContent="Подключаемся, сообщение будет отправлено…";
+    connect();
+    return true;
+  }
+  connect();
+
+  form.addEventListener("submit",e=>{
+    e.preventDefault();const text=input.value.trim();
+    if(text){sendPayload({text});input.value="";input.focus({preventScroll:true});}
+  });
+
+  log.addEventListener("click",e=>{
+    const trigger=e.target.closest(".message-menu-trigger");
+    if(trigger){
+      const menu=trigger.nextElementSibling;
+      if(menu.classList.contains("open")){menu.classList.remove("open","open-up");return;}
+      document.querySelectorAll(".message-menu.open").forEach(el=>el.classList.remove("open","open-up"));
+      menu.classList.add("open");
+      const bounds=log.getBoundingClientRect(),tb=trigger.getBoundingClientRect(),mb=menu.getBoundingClientRect();
+      if(mb.bottom>bounds.bottom&&tb.top-bounds.top>bounds.bottom-tb.bottom)menu.classList.add("open-up");
+      return;
+    }
+    const button=e.target.closest("[data-message-action]");if(!button)return;
+    const message=button.closest(".chat-message"),action=button.dataset.messageAction;
+    message.querySelector(".message-menu").classList.remove("open","open-up");
+    if(action==="delete"){
+      if(confirm("Удалить это сообщение у всех участников чата?"))sendPayload({action,id:message.dataset.messageId});
+      return;
+    }
+    const paragraph=message.querySelector("p"),edited=prompt("Изменить сообщение:",paragraph.textContent);
+    if(edited!==null&&edited.trim()&&edited.trim()!==paragraph.textContent)
+      sendPayload({action,id:message.dataset.messageId,text:edited.trim()});
+  });
+  document.addEventListener("click",e=>{
+    if(!e.target.closest(".message-tools"))
+      document.querySelectorAll(".message-menu.open").forEach(el=>el.classList.remove("open","open-up"));
+  });
+  log.scrollTop=log.scrollHeight;
+})();
 </script>{% endblock %}
